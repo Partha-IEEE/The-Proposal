@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Interactive Snapshot: Jurkat & MDA-MB-231 · μCytoD</title>
+<link rel="preconnect" href="https://cdn.plot.ly">
+<style>
+  :root{--bg:#0b0c10;--fg:#e6edf3;--muted:#9aa4b2;--card:#121621;--line:#1f2633;--accent:#7dd3fc}
+  html,body{margin:0;background:linear-gradient(180deg,#0b0c10,#0e1118);color:var(--fg);font:14px/1.5 system-ui}
+  a{color:var(--accent)}
+  .wrap{max-width:980px;margin:0 auto;padding:20px}
+  header h1{margin:.2rem 0;font-size:22px}
+  header .sub{color:var(--muted)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .kpi{background:#0c1120;border:1px solid var(--line);border-radius:12px;padding:10px}
+  .kpi .lab{font-size:12px;color:var(--muted)}
+  .kpi .val{font-size:22px;font-weight:700}
+  label{font-size:12px;color:var(--muted);display:block;margin:8px 0 6px}
+  select{width:100%;background:#0c1119;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px}
+  .plot{height:360px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line)}
+  th{color:#9fb0c0;text-align:left}
+  tbody tr:hover{background:#0e1422}
+  @media (max-width:820px){ .grid{grid-template-columns:1fr} }
+  footer{color:var(--muted);margin-top:14px}
+</style>
+<script defer src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Interactive Snapshot: Jurkat & MDA-MB-231</h1>
+    <div class="sub">PEO / MC / XG at 0.1%, 0.5%, 1% · Metrics: Efficiency, Viability, Recovery</div>
+  </header>
+
+  <!-- Proposal (viewable online) -->
+  <section class="card" aria-label="Project proposal">
+    <h2 style="margin-top:0">Simple Proposal</h2>
+    <p><strong>Goal:</strong> Build a single-page, mobile-friendly visualization to explore <em>efficiency</em>, <em>viability</em>, and <em>recovery</em> across cell types (Jurkat, MDA-MB-231), polymers (PEO/MC/XG), and concentrations (0.1/0.5/1%).</p>
+    <p><strong>Users & tasks:</strong> Researchers compare conditions; PI/Collaborators check high-efficiency with high viability; students learn trade-offs.</p>
+    <p><strong>Data columns:</strong> <code>id, cell_type, polymer, conc_pct, cargo, cargo_size, eff_pct, via_pct, rec_pct</code></p>
+    <p><strong>Interactions:</strong> Filters for cell/polymer/conc; scatter (Viability vs Efficiency, color=polymer); KPIs for current subset; table of rows.</p>
+    <p><strong>Success criteria:</strong> Fast load, instant updates, accessible labels, responsive layout. <strong>Deliverable:</strong> This HTML file.</p>
+  </section>
+
+  <!-- Snapshot controls + KPIs -->
+  <section class="card" aria-label="Controls and KPIs">
+    <h2 style="margin-top:0">Controls & KPIs</h2>
+    <div class="grid">
+      <div>
+        <label for="cellSel">Cell Type</label>
+        <select id="cellSel">
+          <option value="all">All</option>
+          <option>Jurkat</option>
+          <option>MDA-MB-231</option>
+        </select>
+      </div>
+      <div>
+        <label for="polySel">Polymer</label>
+        <select id="polySel">
+          <option value="all">All</option>
+          <option>MC</option><option>PEO</option><option>XG</option>
+        </select>
+      </div>
+      <div>
+        <label for="concSel">Concentration (%)</label>
+        <select id="concSel">
+          <option value="all">All</option>
+          <option value="0.1">0.1</option>
+          <option value="0.5">0.5</option>
+          <option value="1.0">1.0</option>
+        </select>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="lab">Experiments</div><div class="val" id="kCount">–</div></div>
+        <div class="kpi"><div class="lab">Avg Efficiency</div><div class="val" id="kEff">–</div></div>
+        <div class="kpi"><div class="lab">Avg Viability</div><div class="val" id="kVia">–</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chart -->
+  <section class="card" aria-label="Interactive chart">
+    <h2 style="margin-top:0">Viability vs Efficiency (color = polymer)</h2>
+    <div id="chart" class="plot"></div>
+  </section>
+
+  <!-- Table -->
+  <section class="card" aria-label="Data table">
+    <h2 style="margin-top:0">Data</h2>
+    <div style="overflow:auto;max-height:280px">
+      <table id="tbl"></table>
+    </div>
+  </section>
+
+  <footer>© μCytoD · Single-file prototype (no backend). Host on GitHub Pages for easy sharing.</footer>
+</div>
+
+<script>
+/* Generated example data (18 rows)
+id,cell_type,polymer,conc_pct,cargo,cargo_size,eff_pct,via_pct,rec_pct
+*/
+const RAW = [
+  {id:1,cell_type:"Jurkat",polymer:"MC",conc_pct:0.1,cargo:"FITC-dextran",cargo_size:4,eff_pct:86,via_pct:97,rec_pct:93},
+  {id:2,cell_type:"Jurkat",polymer:"MC",conc_pct:0.5,cargo:"FITC-dextran",cargo_size:4,eff_pct:92,via_pct:96,rec_pct:93},
+  {id:3,cell_type:"Jurkat",polymer:"MC",conc_pct:1.0,cargo:"FITC-dextran",cargo_size:4,eff_pct:94,via_pct:95,rec_pct:92},
+  {id:4,cell_type:"Jurkat",polymer:"PEO",conc_pct:0.1,cargo:"FITC-dextran",cargo_size:4,eff_pct:82,via_pct:97,rec_pct:92},
+  {id:5,cell_type:"Jurkat",polymer:"PEO",conc_pct:0.5,cargo:"FITC-dextran",cargo_size:4,eff_pct:88,via_pct:96,rec_pct:92},
+  {id:6,cell_type:"Jurkat",polymer:"PEO",conc_pct:1.0,cargo:"FITC-dextran",cargo_size:4,eff_pct:90,via_pct:95,rec_pct:91},
+  {id:7,cell_type:"Jurkat",polymer:"XG",conc_pct:0.1,cargo:"FITC-dextran",cargo_size:4,eff_pct:84,via_pct:97,rec_pct:92},
+  {id:8,cell_type:"Jurkat",polymer:"XG",conc_pct:0.5,cargo:"FITC-dextran",cargo_size:4,eff_pct:89,via_pct:96,rec_pct:92},
+  {id:9,cell_type:"Jurkat",polymer:"XG",conc_pct:1.0,cargo:"FITC-dextran",cargo_size:4,eff_pct:91,via_pct:95,rec_pct:91},
+  {id:10,cell_type:"MDA-MB-231",polymer:"MC",conc_pct:0.1,cargo:"FITC-dextran",cargo_size:70,eff_pct:78,via_pct:96,rec_pct:91},
+  {id:11,cell_type:"MDA-MB-231",polymer:"MC",conc_pct:0.5,cargo:"FITC-dextran",cargo_size:70,eff_pct:86,via_pct:95,rec_pct:91},
+  {id:12,cell_type:"MDA-MB-231",polymer:"MC",conc_pct:1.0,cargo:"FITC-dextran",cargo_size:70,eff_pct:90,via_pct:94,rec_pct:90},
+  {id:13,cell_type:"MDA-MB-231",polymer:"PEO",conc_pct:0.1,cargo:"FITC-dextran",cargo_size:70,eff_pct:76,via_pct:96,rec_pct:90},
+  {id:14,cell_type:"MDA-MB-231",polymer:"PEO",conc_pct:0.5,cargo:"FITC-dextran",cargo_size:70,eff_pct:83,via_pct:95,rec_pct:90},
+  {id:15,cell_type:"MDA-MB-231",polymer:"PEO",conc_pct:1.0,cargo:"FITC-dextran",cargo_size:70,eff_pct:86,via_pct:94,rec_pct:89},
+  {id:16,cell_type:"MDA-MB-231",polymer:"XG",conc_pct:0.1,cargo:"FITC-dextran",cargo_size:70,eff_pct:77,via_pct:96,rec_pct:90},
+  {id:17,cell_type:"MDA-MB-231",polymer:"XG",conc_pct:0.5,cargo:"FITC-dextran",cargo_size:70,eff_pct:84,via_pct:95,rec_pct:90},
+  {id:18,cell_type:"MDA-MB-231",polymer:"XG",conc_pct:1.0,cargo:"FITC-dextran",cargo_size:70,eff_pct:87,via_pct:94,rec_pct:89},
+];
+
+const POLY_COLOR = {MC:'#7dd3fc', PEO:'#a78bfa', XG:'#22c55e'};
+const el = id => document.getElementById(id);
+const cellSel = el('cellSel'), polySel = el('polySel'), concSel = el('concSel');
+const kCount = el('kCount'), kEff = el('kEff'), kVia = el('kVia');
+
+function filtered(){
+  return RAW.filter(r =>
+    (cellSel.value==='all' || r.cell_type===cellSel.value) &&
+    (polySel.value==='all' || r.polymer===polySel.value) &&
+    (concSel.value==='all' || String(r.conc_pct)===concSel.value)
+  );
+}
+function avg(arr, key){ return arr.length ? arr.reduce((a,b)=>a+b[key],0)/arr.length : 0; }
+function fmt(n,d=1){ return (Math.round(n*10**d)/10**d).toFixed(d); }
+
+function updateKPIs(rows){
+  kCount.textContent = rows.length;
+  kEff.textContent = rows.length ? fmt(avg(rows,'eff_pct'))+'%' : '–';
+  kVia.textContent = rows.length ? fmt(avg(rows,'via_pct'))+'%' : '–';
+}
+
+function draw(rows){
+  const trace = {
+    x: rows.map(r=>r.via_pct),
+    y: rows.map(r=>r.eff_pct),
+    text: rows.map(r=>`${r.cell_type} · ${r.polymer} (${r.conc_pct}%) · ${r.cargo} ${r.cargo_size}${typeof r.cargo_size==='number'?'kDa':''}
+Rec: ${r.rec_pct}%`),
+    mode:'markers',
+    type:'scatter',
+    marker:{
+      size:10,
+      line:{width:1,color:'#0b0c10'},
+      color: rows.map(r=> POLY_COLOR[r.polymer] || '#eab308')
+    },
+    hovertemplate:"<b>%{text}</b><br>Viability: %{x}% · Efficiency: %{y}%<extra></extra>"
+  };
+  const layout = {
+    margin:{l:42,r:12,t:10,b:40},
+    paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'#0b0c10',
+    xaxis:{title:'Viability (%)', color:'#d7dee8', gridcolor:'#1f2633', range:[0,100]},
+    yaxis:{title:'Efficiency (%)', color:'#d7dee8', gridcolor:'#1f2633', range:[0,100]}
+  };
+  Plotly.newPlot('chart',[trace],layout,{displayModeBar:false,responsive:true});
+}
+
+function drawTable(rows){
+  const cols = [
+    ['id','ID'],['cell_type','Cell'],['polymer','Polymer'],['conc_pct','Conc %'],
+    ['cargo','Cargo'],['cargo_size','Cargo size'],['eff_pct','Eff %'],
+    ['via_pct','Via %'],['rec_pct','Rec %']
+  ];
+  const thead = `<thead><tr>${cols.map(([k,l])=>`<th>${l}</th>`).join('')}</tr></thead>`;
+  const tbody = `<tbody>${rows.map(r=>`<tr>`+
+    cols.map(([k])=>`<td>${r[k]}</td>`).join('')+`</tr>`).join('')}</tbody>`;
+  el('tbl').innerHTML = thead + tbody;
+}
+
+function refresh(){
+  const rows = filtered();
+  updateKPIs(rows);
+  if (window.Plotly) draw(rows);
+  drawTable(rows);
+}
+
+[cellSel, polySel, concSel].forEach(s => s.addEventListener('input', refresh));
+refresh();
+</script>
+</body>
+</html>
